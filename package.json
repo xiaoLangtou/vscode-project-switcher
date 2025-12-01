@@ -1,0 +1,74 @@
+{
+  "name": "vscode-project-switcher",
+  "displayName": "项目切换助手",
+  "description": "快速切换项目，带有自动生成的彩色图标",
+  "version": "0.0.1",
+  "publisher": "weipengcheng",
+  "author": "weiPengCheng",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xiaoLangtou/vscode-project-switcher.git"
+  },
+  "bugs": {
+    "url": "https://github.com/xiaoLangtou/vscode-project-switcher/issues"
+  },
+  "homepage": "https://github.com/xiaoLangtou/vscode-project-switcher",
+  "engines": {
+    "vscode": "^1.86.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "project manager",
+    "project switcher",
+    "productivity",
+    "workspace",
+    "dashboard",
+    "git",
+    "vue",
+    "react"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "project-switcher-sidebar",
+          "title": "项目列表",
+          "icon": "$(folder-library)"
+        }
+      ]
+    },
+    "views": {
+      "project-switcher-sidebar": [
+        {
+          "type": "webview",
+          "id": "projectSwitcher.sidebarView",
+          "name": "最近项目"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "projectSwitcher.switch",
+        "title": "切换项目",
+        "icon": "$(arrow-swap)"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./ && npm run copy-view",
+    "watch": "tsc -watch -p ./",
+    "copy-view": "mkdir -p out/view && cp src/view/*.html out/view/"
+  },
+  "devDependencies": {
+    "@types/node": "^16.x",
+    "@types/vscode": "^1.75.0",
+    "typescript": "^4.9.x"
+  }
+}

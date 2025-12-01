@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Project Switcher</title>
+  <style>
+    /* Reset & Base */
+    body { margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; background-color: var(--vscode-sideBar-background); color: var(--vscode-sideBar-foreground); }
+    
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-thumb { background: var(--vscode-scrollbarSlider-background); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--vscode-scrollbarSlider-hoverBackground); }
+
+    /* Utilities */
+    .p-4 { padding: 16px; }
+    .mb-2 { margin-bottom: 8px; }
+    .mb-4 { margin-bottom: 16px; }
+    .flex { display: flex; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-3 { gap: 12px; }
+    .w-full { width: 100%; }
+    .cursor-pointer { cursor: pointer; }
+    .rounded-lg { border-radius: 8px; }
+    .font-bold { font-weight: 600; }
+    .text-sm { font-size: 13px; line-height: 1.4; }
+    .text-xs { font-size: 11px; line-height: 1.4; }
+    .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    
+    /* Components */
+    .project-card {
+      display: flex;
+      align-items: flex-start;
+      background-color: transparent;
+      border: 1px solid transparent;
+      padding: 6px;
+      transition: all 0.2s ease;
+      border-radius: 8px;
+      margin-bottom: 4px;
+    }
+    .project-card:hover {
+      background-color: var(--vscode-list-hoverBackground);
+      transform: translateY(-1px);
+    }
+    .project-card.active {
+      background-color: var(--vscode-list-activeSelectionBackground);
+      color: var(--vscode-list-activeSelectionForeground);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    /* Fix text contrast in active state */
+    .project-card.active .text-xs {
+      opacity: 0.9 !important;
+      color: inherit;
+    }
+    
+    .avatar {
+      width: 25px;
+      height: 25px;
+      border-radius: 6px; /* Smooth Rounded Square */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white; /* White Text for Bright Backgrounds */
+      font-weight: 700;
+      font-size: 11px;
+      flex-shrink: 0;
+      text-transform: uppercase;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+      margin-top: 3px; /* Optical alignment */
+      text-shadow: 0 1px 1px rgba(0,0,0,0.1);
+    }
+
+    .separator {
+      height: 1px;
+      background-color: var(--vscode-panel-border);
+      margin: 12px 0;
+      opacity: 0.5;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 8px 10px;
+      background-color: var(--vscode-input-background);
+      color: var(--vscode-input-foreground);
+      border: 1px solid var(--vscode-input-border);
+      border-radius: 4px;
+      outline: none;
+      box-sizing: border-box;
+      font-size: 12px;
+    }
+    .search-input:focus {
+      border-color: var(--vscode-focusBorder);
+      box-shadow: 0 0 0 1px var(--vscode-focusBorder);
+    }
+
+    .action-buttons {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 6px;
+      background-color: var(--vscode-button-secondaryBackground);
+      color: var(--vscode-button-secondaryForeground);
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      transition: opacity 0.2s;
+    }
+    .btn:hover {
+      background-color: var(--vscode-button-secondaryHoverBackground);
+    }
+
+    .section-title {
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 0.5px;
+      opacity: 0.6;
+      margin-bottom: 8px;
+      margin-top: 20px;
+      font-weight: 700;
+      padding-left: 4px;
+    }
+
+    /* Missing Project Style */
+    .project-card.missing {
+      opacity: 0.6 !important;
+      filter: grayscale(100%) !important;
+      cursor: not-allowed !important;
+    }
+    .project-card.missing .font-bold {
+      text-decoration: line-through;
+      color: var(--vscode-descriptionForeground);
+    }
+    .project-card.missing .avatar {
+      background-color: var(--vscode-list-inactiveSelectionBackground) !important;
+      color: var(--vscode-list-inactiveSelectionForeground) !important;
+    }
+    .project-card.missing:hover {
+      background-color: transparent !important;
+      transform: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="p-4">
+    <input type="text" id="search" class="search-input mb-4" placeholder="搜索项目..." />
+    
+    <div class="action-buttons">
+      <button id="btn-open" class="btn">打开项目</button>
+      <button id="btn-create" class="btn">新建项目</button>
+      <button id="btn-clone" class="btn">克隆仓库</button>
+    </div>
+
+    <div id="project-list"></div>
+  </div>
+
+  <script>
+    const vscode = acquireVsCodeApi();
+    const listContainer = document.getElementById('project-list');
+    const searchInput = document.getElementById('search');
+    
+    document.getElementById('btn-open').addEventListener('click', () => {
+      vscode.postMessage({ type: 'openProject' });
+    });
+
+    document.getElementById('btn-create').addEventListener('click', () => {
+      vscode.postMessage({ type: 'createProject' });
+    });
+
+    document.getElementById('btn-clone').addEventListener('click', () => {
+      vscode.postMessage({ type: 'cloneRepo' });
+    });
+    
+    let allProjects = [];
+    let currentPath = '';
+
+    window.addEventListener('message', event => {
+      const message = event.data;
+      switch (message.type) {
+        case 'updateProjects':
+          allProjects = message.projects;
+          currentPath = message.currentPath;
+          render(allProjects);
+          break;
+      }
+    });
+
+    searchInput.addEventListener('input', (e) => {
+      const term = e.target.value.toLowerCase();
+      const filtered = allProjects.filter(p => p.name.toLowerCase().includes(term) || p.path.toLowerCase().includes(term));
+      render(filtered);
+    });
+
+    function getInitials(name) {
+       if (/^[\u4e00-\u9fa5]/.test(name)) {
+         return name.charAt(0);
+       }
+       return name.substring(0, 2).toUpperCase();
+    }
+    // Bright Vibrant Colors (Tailwind 500)
+    const colors = [
+      '#EF4444', // red-500
+      '#F97316', // orange-500
+      '#F59E0B', // amber-500
+      '#84CC16', // lime-500
+      '#22C55E', // green-500
+      '#14B8A6', // teal-500
+      '#06B6D4', // cyan-500
+      '#0EA5E9', // sky-500
+      '#3B82F6', // blue-500
+      '#6366F1', // indigo-500
+      '#8B5CF6', // violet-500
+      '#A855F7', // purple-500
+      '#D946EF', // fuchsia-500
+      '#EC4899', // pink-500
+      '#F43F5E', // rose-500
+    ];
+    
+    function getColor(str) {
+      let hash = 0;
+      for (let i = 0; i < str.length; i++) {
+        hash = str.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      return colors[Math.abs(hash) % colors.length];
+    }
+
+    function render(projects) {
+      listContainer.innerHTML = '';
+      
+      if (projects.length === 0) {
+        listContainer.innerHTML = '<div class="text-xs opacity-50 text-center mt-4">暂无项目记录</div>';
+        return;
+      }
+
+      const openList = projects.filter(p => p.path === currentPath);
+      const recentList = projects.filter(p => p.path !== currentPath);
+
+      if (openList.length > 0) {
+         const title = document.createElement('div');
+         title.className = 'section-title';
+         title.innerText = '打开项目';
+         listContainer.appendChild(title);
+         openList.forEach(p => listContainer.appendChild(createCard(p, true)));
+      }
+
+      if (openList.length > 0 && recentList.length > 0) {
+        const sep = document.createElement('div');
+        sep.className = 'separator';
+        listContainer.appendChild(sep);
+      }
+
+      if (recentList.length > 0) {
+         const title = document.createElement('div');
+         title.className = 'section-title';
+         title.innerText = '最近项目';
+         listContainer.appendChild(title);
+         recentList.forEach(p => listContainer.appendChild(createCard(p, false)));
+      }
+    }
+
+    function createCard(p, isCurrent) {
+        const initials = getInitials(p.name);
+        const color = getColor(p.name);
+        const isMissing = p.exists === false;
+        
+        const card = document.createElement('div');
+        card.className = `project-card cursor-pointer ${isCurrent ? 'active' : ''} ${isMissing ? 'missing' : ''}`;
+        
+        card.innerHTML = `
+          <div class="avatar" style="background-color: ${color};">
+            ${initials}
+          </div>
+          <div style="margin-left: 10px; overflow: hidden; flex: 1;">
+            <div class="font-bold truncate" style="font-size: 12px;">${p.name} ${isMissing ? '(已失效)' : ''}</div>
+            <div class="text-xs opacity-70 truncate" title="${p.path}" style="margin-top: 2px;">${p.path}</div>
+          </div>
+        `;
+        
+        card.addEventListener('click', () => {
+          if (isMissing) {
+            // Ideally show a VSCode message, but we can't directly. 
+            // We can post a message to backend to show error.
+            // Or just do nothing. Let's post message to remove or warn.
+            // For now, let's just not switch.
+            return;
+          }
+          vscode.postMessage({ type: 'switchProject', path: p.path });
+        });
+        return card;
+    }
+    
+    // Signal that the webview is ready to receive data
+    vscode.postMessage({ type: 'ready' });
+  </script>
+</body>
+</html>
